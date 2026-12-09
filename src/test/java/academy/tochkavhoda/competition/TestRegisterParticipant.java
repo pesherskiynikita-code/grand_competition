@@ -1,6 +1,5 @@
 package academy.tochkavhoda.competition;
 
-import academy.tochkavhoda.competition.exception.ServerErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -24,7 +23,7 @@ public class TestRegisterParticipant extends TestBase {
     @ValueSource(strings = {"   "})
     public void testRegisterParticipantEmptyFirstName(String firstName) {
         assertError(registerParticipant(firstName, "Петров", "ООО Ромашка", "ivan_petrov", "secret123"),
-                ServerErrorCode.EMPTY_FIRST_NAME);
+                "Имя не может быть пустым");
     }
 
     @ParameterizedTest
@@ -32,7 +31,7 @@ public class TestRegisterParticipant extends TestBase {
     @ValueSource(strings = {"   "})
     public void testRegisterParticipantEmptyLastName(String lastName) {
         assertError(registerParticipant("Иван", lastName, "ООО Ромашка", "ivan_petrov", "secret123"),
-                ServerErrorCode.EMPTY_LAST_NAME);
+                "Фамилия не может быть пустой");
     }
 
     @ParameterizedTest
@@ -40,39 +39,39 @@ public class TestRegisterParticipant extends TestBase {
     @ValueSource(strings = {"   "})
     public void testRegisterParticipantEmptyCompanyName(String companyName) {
         assertError(registerParticipant("Иван", "Петров", companyName, "ivan_petrov", "secret123"),
-                ServerErrorCode.EMPTY_COMPANY_NAME);
+                "Название фирмы не может быть пустым");
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"abc", "a_very_long_login_of_33_symbols__", "логин", "ivan-petrov", "ivan petrov", "ivan@mail"})
     public void testRegisterParticipantWrongLogin(String login) {
-        assertError(registerParticipant(login, "secret123"), ServerErrorCode.WRONG_LOGIN);
+        assertError(registerParticipant(login, "secret123"), "Логин должен содержать от 4 до 32 символов: латинские буквы, цифры или _");
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"abc1234", "onlyletters", "1234567890", "        "})
     public void testRegisterParticipantWrongPassword(String password) {
-        assertError(registerParticipant("ivan_petrov", password), ServerErrorCode.WRONG_PASSWORD);
+        assertError(registerParticipant("ivan_petrov", password), "Пароль должен содержать не менее 8 символов, хотя бы одну букву и одну цифру");
     }
 
     @Test
     public void testRegisterParticipantDuplicateLogin() {
         assertEmptySuccess(registerParticipant("ivan_petrov", "secret123"));
-        assertError(registerParticipant("ivan_petrov", "other4567"), ServerErrorCode.LOGIN_ALREADY_EXISTS);
+        assertError(registerParticipant("ivan_petrov", "other4567"), "Пользователь с таким логином уже существует");
     }
 
     @Test
     public void testRegisterParticipantLoginTakenByExpert() {
         assertEmptySuccess(registerExpert("anna_s", "secret123"));
-        assertError(registerParticipant("anna_s", "secret123"), ServerErrorCode.LOGIN_ALREADY_EXISTS);
+        assertError(registerParticipant("anna_s", "secret123"), "Пользователь с таким логином уже существует");
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "{bad json", "[1, 2]", "null", "\"text\""})
     public void testRegisterParticipantWrongJson(String json) {
-        assertError(server.registerParticipant(json), ServerErrorCode.WRONG_JSON);
+        assertError(server.registerParticipant(json), "Некорректный JSON-запрос");
     }
 }

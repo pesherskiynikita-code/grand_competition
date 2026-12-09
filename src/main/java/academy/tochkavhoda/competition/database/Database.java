@@ -2,14 +2,14 @@ package academy.tochkavhoda.competition.database;
 
 import academy.tochkavhoda.competition.exception.ServerErrorCode;
 import academy.tochkavhoda.competition.exception.ServerException;
-import academy.tochkavhoda.competition.model.Application;
-import academy.tochkavhoda.competition.model.Expert;
-import academy.tochkavhoda.competition.model.Participant;
+import academy.tochkavhoda.competition.model.GrantApplication;
 import academy.tochkavhoda.competition.model.User;
 import org.apache.commons.collections4.BidiMap;
 import org.apache.commons.collections4.bidimap.DualHashBidiMap;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -23,12 +23,10 @@ public final class Database {
     private final Map<String, User> users = new HashMap<>();
     // токен <-> пользователь; у пользователя не больше одной активной сессии
     private final BidiMap<String, User> sessions = new DualHashBidiMap<>();
-    // номер заявки -> заявка
-    private final Map<Integer, Application> applications = new HashMap<>();
-    // номер заявки -> (логин эксперта -> оценка)
-    private final Map<Integer, Map<String, Integer>> ratings = new HashMap<>();
-    // номер, который получит следующая заявка
-    private int nextApplicationId = 1;
+
+    private final Map<String, GrantApplication> applications = new LinkedHashMap<>();
+    private final Map<String, Map<String, Integer>> ratings = new HashMap<>();
+    private boolean contestClosed;
 
     private Database() {
     }
@@ -62,64 +60,65 @@ public final class Database {
         sessions.remove(token);
     }
 
-    /**
-     * Удаляет пользователя вместе с его данными:
-     * у участника удаляются заявки (и их оценки), у эксперта - его оценки.
-     */
     public void deleteUser(User user) {
-        if (user instanceof Participant) {
-            applications.values().removeIf(application -> {
-                if (application.getParticipant().equals(user)) {
-                    ratings.remove(application.getId());
-                    return true;
-                }
-                return false;
-            });
-        }
-        if (user instanceof Expert) {
-            for (Map<String, Integer> applicationRatings : ratings.values()) {
-                applicationRatings.remove(user.getLogin());
+        sessions.removeValue(user);
+        String login = user.getLogin();
+        for (GrantApplication application : listApplications()) {
+            if (application.ownerLogin().equals(login)) {
+                removeApplication(application.id());
+            } else {
+                removeRating(application.id(), login);
             }
         }
-        sessions.removeValue(user);
-        users.remove(user.getLogin());
+        users.remove(login);
     }
 
-    public int insertApplication(Application application) {
-        application.setId(nextApplicationId++);
-        applications.put(application.getId(), application);
-        ratings.put(application.getId(), new HashMap<>());
-        return application.getId();
+
+    public void addApplications(List<GrantApplication> entries) {
+        for (GrantApplication entry : entries) {
+            applications.put(entry.id(), entry);
+            ratings.put(entry.id(), new HashMap<>());
+        }
     }
 
-    public Application getApplicationById(int id) {
+    public GrantApplication findApplication(String id) {
         return applications.get(id);
     }
 
-    public void deleteApplication(Application application) {
-        applications.remove(application.getId());
-        ratings.remove(application.getId());
+    public List<GrantApplication> listApplications() {
+        return List.copyOf(applications.values());
     }
 
-    /**
-     * Ставит оценку или заменяет прежнюю оценку этого эксперта.
-     */
-    public void setRating(Application application, Expert expert, int rating) {
-        ratings.get(application.getId()).put(expert.getLogin(), rating);
+    public void removeApplication(String id) {
+        applications.remove(id);
+        ratings.remove(id);
     }
 
-    /**
-     * Возвращает false, если эксперт эту заявку не оценивал.
-     */
-    public boolean deleteRating(Application application, Expert expert) {
-        return ratings.get(application.getId()).remove(expert.getLogin()) != null;
+    public void saveRating(String id, String expertLogin, int score) {
+        ratings.get(id).put(expertLogin, score);
+    }
+
+    public boolean removeRating(String id, String expertLogin) {
+        return ratings.get(id).remove(expertLogin) != null;
+    }
+
+    public Map<String, Integer> listRatings(String id) {
+        return Map.copyOf(ratings.get(id));
+    }
+
+    public boolean isContestClosed() {
+        return contestClosed;
+    }
+
+    public void closeContest() {
+        contestClosed = true;
     }
 
     public void clear() {
-        sessions.clear();
-        users.clear();
         applications.clear();
         ratings.clear();
-        nextApplicationId = 1;
+        contestClosed = false;
+        sessions.clear();
+        users.clear();
     }
 }
