@@ -36,9 +36,7 @@ public class ParticipantService {
         return new EmptySuccessDtoResponse();
     }
 
-    /**
-     * Подача одной или нескольких заявок. Если хоть одна заявка неверна, не сохраняется ни одна.
-     */
+
     public AddApplicationsDtoResponse addApplications(String token, AddApplicationsDtoRequest request)
             throws ServerException {
         Participant participant = getParticipant(token);
@@ -52,9 +50,7 @@ public class ParticipantService {
         return new AddApplicationsDtoResponse(ids);
     }
 
-    /**
-     * Отмена своей заявки. Оценки этой заявки тоже удаляются.
-     */
+    
     public EmptySuccessDtoResponse cancelApplication(String token, ApplicationIdDtoRequest request)
             throws ServerException {
         Participant participant = getParticipant(token);
