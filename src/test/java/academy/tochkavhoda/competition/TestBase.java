@@ -5,7 +5,6 @@ import academy.tochkavhoda.competition.dto.request.RegisterExpertDtoRequest;
 import academy.tochkavhoda.competition.dto.request.RegisterParticipantDtoRequest;
 import academy.tochkavhoda.competition.dto.response.ErrorDtoResponse;
 import academy.tochkavhoda.competition.dto.response.TokenDtoResponse;
-import academy.tochkavhoda.competition.exception.ServerErrorCode;
 import academy.tochkavhoda.competition.server.Server;
 import academy.tochkavhoda.competition.server.ServerResponse;
 import com.google.gson.Gson;
@@ -73,9 +72,9 @@ public abstract class TestBase {
         assertEquals("{}", response.getResponseData());
     }
 
-    protected void assertError(ServerResponse response, ServerErrorCode expected) {
+    protected void assertError(ServerResponse response, String expected) {
         assertEquals(ERROR, response.getResponseCode(), response.getResponseData());
         ErrorDtoResponse error = gson.fromJson(response.getResponseData(), ErrorDtoResponse.class);
-        assertEquals(expected.getErrorString(), error.getError());
+        assertEquals(expected, error.getError());
     }
 }

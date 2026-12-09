@@ -1,6 +1,5 @@
 package academy.tochkavhoda.competition;
 
-import academy.tochkavhoda.competition.exception.ServerErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -15,9 +14,9 @@ public class TestLeave extends TestBase {
 
         assertEmptySuccess(server.leave(token));
 
-        assertError(server.logout(token), ServerErrorCode.WRONG_TOKEN);
-        assertError(server.leave(token), ServerErrorCode.WRONG_TOKEN);
-        assertError(login("ivan_petrov", "secret123"), ServerErrorCode.WRONG_LOGIN_OR_PASSWORD);
+        assertError(server.logout(token), "Недействительный токен");
+        assertError(server.leave(token), "Недействительный токен");
+        assertError(login("ivan_petrov", "secret123"), "Неверный логин или пароль");
     }
 
     @Test
@@ -27,8 +26,8 @@ public class TestLeave extends TestBase {
 
         assertEmptySuccess(server.leave(token));
 
-        assertError(server.logout(token), ServerErrorCode.WRONG_TOKEN);
-        assertError(login("anna_s", "secret123"), ServerErrorCode.WRONG_LOGIN_OR_PASSWORD);
+        assertError(server.logout(token), "Недействительный токен");
+        assertError(login("anna_s", "secret123"), "Неверный логин или пароль");
     }
 
     @Test
@@ -37,7 +36,7 @@ public class TestLeave extends TestBase {
         assertEmptySuccess(server.leave(loginAndGetToken("ivan_petrov", "secret123")));
 
         assertEmptySuccess(registerExpert("ivan_petrov", "newPass456"));
-        assertError(login("ivan_petrov", "secret123"), ServerErrorCode.WRONG_LOGIN_OR_PASSWORD);
+        assertError(login("ivan_petrov", "secret123"), "Неверный логин или пароль");
         loginAndGetToken("ivan_petrov", "newPass456");
     }
 
@@ -60,7 +59,7 @@ public class TestLeave extends TestBase {
         String token = loginAndGetToken("ivan_petrov", "secret123");
         assertEmptySuccess(server.logout(token));
 
-        assertError(server.leave(token), ServerErrorCode.WRONG_TOKEN);
+        assertError(server.leave(token), "Недействительный токен");
         // пользователь не удалён и может войти снова
         loginAndGetToken("ivan_petrov", "secret123");
     }
@@ -69,6 +68,6 @@ public class TestLeave extends TestBase {
     @NullAndEmptySource
     @ValueSource(strings = {"not-a-token", "123e4567-e89b-12d3-a456-426614174000"})
     public void testLeaveWrongToken(String token) {
-        assertError(server.leave(token), ServerErrorCode.WRONG_TOKEN);
+        assertError(server.leave(token), "Недействительный токен");
     }
 }

@@ -1,6 +1,5 @@
 package academy.tochkavhoda.competition;
 
-import academy.tochkavhoda.competition.exception.ServerErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -40,40 +39,40 @@ public class TestLoginLogout extends TestBase {
         assertEmptySuccess(registerParticipant("ivan_petrov", "secret123"));
         String first = loginAndGetToken("ivan_petrov", "secret123");
         String second = loginAndGetToken("ivan_petrov", "secret123");
-        assertError(server.logout(first), ServerErrorCode.WRONG_TOKEN);
+        assertError(server.logout(first), "Недействительный токен");
         assertEmptySuccess(server.logout(second));
     }
 
     @Test
     public void testLoginWrongPassword() {
         assertEmptySuccess(registerParticipant("ivan_petrov", "secret123"));
-        assertError(login("ivan_petrov", "secret124"), ServerErrorCode.WRONG_LOGIN_OR_PASSWORD);
+        assertError(login("ivan_petrov", "secret124"), "Неверный логин или пароль");
     }
 
     @Test
     public void testLoginUnknownUser() {
-        assertError(login("nobody", "secret123"), ServerErrorCode.WRONG_LOGIN_OR_PASSWORD);
+        assertError(login("nobody", "secret123"), "Неверный логин или пароль");
     }
 
     @Test
     public void testLoginIsCaseSensitive() {
         assertEmptySuccess(registerParticipant("ivan_petrov", "secret123"));
-        assertError(login("IVAN_PETROV", "secret123"), ServerErrorCode.WRONG_LOGIN_OR_PASSWORD);
+        assertError(login("IVAN_PETROV", "secret123"), "Неверный логин или пароль");
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     public void testLoginEmptyFields(String value) {
         assertEmptySuccess(registerParticipant("ivan_petrov", "secret123"));
-        assertError(login(value, "secret123"), ServerErrorCode.WRONG_LOGIN_OR_PASSWORD);
-        assertError(login("ivan_petrov", value), ServerErrorCode.WRONG_LOGIN_OR_PASSWORD);
+        assertError(login(value, "secret123"), "Неверный логин или пароль");
+        assertError(login("ivan_petrov", value), "Неверный логин или пароль");
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"{bad json", "[]"})
     public void testLoginWrongJson(String json) {
-        assertError(server.login(json), ServerErrorCode.WRONG_JSON);
+        assertError(server.login(json), "Некорректный JSON-запрос");
     }
 
     @Test
@@ -81,8 +80,8 @@ public class TestLoginLogout extends TestBase {
         assertEmptySuccess(registerParticipant("ivan_petrov", "secret123"));
         String token = loginAndGetToken("ivan_petrov", "secret123");
         assertEmptySuccess(server.logout(token));
-        assertError(server.logout(token), ServerErrorCode.WRONG_TOKEN);
-        assertError(server.leave(token), ServerErrorCode.WRONG_TOKEN);
+        assertError(server.logout(token), "Недействительный токен");
+        assertError(server.leave(token), "Недействительный токен");
     }
 
     @Test
@@ -99,6 +98,6 @@ public class TestLoginLogout extends TestBase {
     @NullAndEmptySource
     @ValueSource(strings = {"not-a-token", "123e4567-e89b-12d3-a456-426614174000"})
     public void testLogoutWrongToken(String token) {
-        assertError(server.logout(token), ServerErrorCode.WRONG_TOKEN);
+        assertError(server.logout(token), "Недействительный токен");
     }
 }
