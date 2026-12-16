@@ -1,6 +1,7 @@
 package academy.tochkavhoda.competition;
 
 import academy.tochkavhoda.competition.dto.request.ApplicationDtoRequest;
+import academy.tochkavhoda.competition.dto.request.ApplicationIdDtoRequest;
 import academy.tochkavhoda.competition.dto.request.ApplicationsDtoRequest;
 import academy.tochkavhoda.competition.dto.request.DirectionsDtoRequest;
 import academy.tochkavhoda.competition.dto.request.FinishDtoRequest;
@@ -12,6 +13,9 @@ import academy.tochkavhoda.competition.dto.response.RatedApplicationsDtoResponse
 import academy.tochkavhoda.competition.server.Server;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -67,10 +71,10 @@ class TestContest extends TestBase {
         assertEmptySuccess(server.rateApplication(expert, rating(it, 5)));
         assertEquals(5, rated(expert).applications().get(0).score());
         assertEquals(4, rated(secondExpert).applications().get(0).score());
-        assertEmptySuccess(server.removeRating(expert, it));
+        assertEmptySuccess(server.removeRating(expert, idJson(it)));
         assertTrue(rated(expert).applications().isEmpty());
         assertEquals(4, rated(secondExpert).applications().get(0).score());
-        assertError(server.removeRating(expert, it), "Оценка не найдена");
+        assertError(server.removeRating(expert, idJson(it)), "Оценка не найдена");
     }
 
     @Test
@@ -82,8 +86,8 @@ class TestContest extends TestBase {
         assertEmptySuccess(server.rateApplication(expert, rating(cancelled, 5)));
         assertEmptySuccess(server.rateApplication(expert, rating(removed, 5)));
 
-        assertError(server.cancelApplication(other, cancelled), "Отменить заявку может только её автор");
-        assertEmptySuccess(server.cancelApplication(owner, cancelled));
+        assertError(server.cancelApplication(other, idJson(cancelled)), "Отменить заявку может только её автор");
+        assertEmptySuccess(server.cancelApplication(owner, idJson(cancelled)));
         assertEquals(List.of(removed), byDirections("IT").stream().map(ApplicationDtoResponse::id).toList());
         assertEquals(removed, rated(expert).applications().get(0).application().id());
         assertEmptySuccess(server.leave(owner));
@@ -129,9 +133,9 @@ class TestContest extends TestBase {
         assertEquals(new BigDecimal("5"), result.remainingBudget());
 
         assertError(server.addApplications(owner, batch(application("Новая", "IT", 1))), "Конкурс завершён");
-        assertError(server.cancelApplication(owner, atThreshold), "Конкурс завершён");
+        assertError(server.cancelApplication(owner, idJson(atThreshold)), "Конкурс завершён");
         assertError(new Server().rateApplication(expert, rating(canStillBeRated, 5)), "Конкурс завершён");
-        assertError(server.removeRating(expert, atThreshold), "Конкурс завершён");
+        assertError(server.removeRating(expert, idJson(atThreshold)), "Конкурс завершён");
         assertError(server.finishContest(finishJson(100, 3)), "Конкурс завершён");
         assertEquals(6, byDirections("IT").size());
     }
@@ -149,6 +153,120 @@ class TestContest extends TestBase {
         assertEquals(1, result.winners().size());
         assertTrue(List.of(first, second).contains(result.winners().get(0).application().id()));
         assertEquals(BigDecimal.ZERO, result.remainingBudget());
+    }
+
+    @Test
+    void rawIdDoesNotCancelApplicationOrRemoveRating() {
+        String id = add("Сайт", "IT", 100);
+        assertEmptySuccess(server.rateApplication(expert, rating(id, 4)));
+        assertError(server.removeRating(expert, id), "Некорректный JSON-запрос");
+        assertError(server.cancelApplication(owner, id), "Некорректный JSON-запрос");
+        assertEquals(4, rated(expert).applications().get(0).score());
+        assertEquals(id, byDirections("IT").get(0).id());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"{", "[]", "null", "\"abc\""})
+    void invalidIdRequestIsRejected(String json) {
+        assertError(server.cancelApplication(owner, json), "Некорректный JSON-запрос");
+        assertError(server.removeRating(expert, json), "Некорректный JSON-запрос");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void applicationIdIsRequired(String id) {
+        String error = "Идентификатор заявки не может быть пустым";
+        assertError(server.cancelApplication(owner, idJson(id)), error);
+        assertError(server.removeRating(expert, idJson(id)), error);
+        assertError(server.rateApplication(expert, rating(id, 4)), error);
+    }
+
+    @Test
+    void unknownApplicationCannotBeCancelledOrHaveRatingRemoved() {
+        String json = idJson("unknown");
+        assertError(server.cancelApplication(owner, json), "Заявка не найдена");
+        assertError(server.removeRating(expert, json), "Заявка не найдена");
+    }
+
+    @Test
+    void cancellationAndRatingRemovalCheckTokenAndRole() {
+        String json = idJson(add("Сайт", "IT", 100));
+        assertError(server.cancelApplication(null, json), "Недействительный токен");
+        assertError(server.removeRating("invalid", json), "Недействительный токен");
+        assertError(server.cancelApplication(expert, json), "Операция недоступна для этой роли");
+        assertError(server.removeRating(owner, json), "Операция недоступна для этой роли");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void titleAndDescriptionAreRequired(String text) {
+        var noTitle = application(text, "IT", 1);
+        var noDescription = new ApplicationDtoRequest("Сайт", text, List.of("IT"), BigDecimal.ONE);
+        assertError(server.addApplications(owner, batch(noTitle)), "Название заявки не может быть пустым");
+        assertError(server.addApplications(owner, batch(noDescription)), "Описание заявки не может быть пустым");
+        assertTrue(byDirections("IT").isEmpty());
+    }
+
+    @Test
+    void batchSurvivesLogoutAndLogin() {
+        var response = server.addApplications(owner, batch(
+                application("Сайт", "IT", 10), application("Лес", "Экология", 20)));
+        assertSuccess(response);
+        var submitted = gson.fromJson(response.getResponseData(), ApplicationsDtoResponse.class).applications();
+        assertEquals(2, submitted.size());
+        assertEmptySuccess(server.logout(owner));
+        owner = loginAndGetToken("owner", PASSWORD);
+        assertEquals(submitted, byDirections("IT", "Экология"));
+        assertEmptySuccess(server.cancelApplication(owner, idJson(submitted.get(0).id())));
+        assertEquals(List.of(submitted.get(1)), byDirections("IT", "Экология"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0, 6})
+    void invalidScoreDoesNotReplacePreviousRating(int score) {
+        String id = add("Сайт", "IT", 10);
+        assertEmptySuccess(server.rateApplication(expert, rating(id, 5)));
+        assertError(server.rateApplication(expert, rating(id, score)), "Оценка должна быть целым числом от 1 до 5");
+        assertEquals(5, rated(expert).applications().get(0).score());
+    }
+
+    @Test
+    void emptyContestKeepsFullBudget() {
+        var result = finish(100, 0);
+        assertTrue(result.winners().isEmpty());
+        assertEquals(BigDecimal.valueOf(100), result.remainingBudget());
+    }
+
+    @Test
+    void zeroBudgetCannotFundEvenTopRatedApplication() {
+        String id = add("Сайт", "IT", 1);
+        assertEmptySuccess(server.rateApplication(expert, rating(id, 5)));
+        var result = finish(0, 0);
+        assertTrue(result.winners().isEmpty());
+        assertEquals(BigDecimal.ZERO, result.remainingBudget());
+    }
+
+    @Test
+    void fractionalAmountsFitBudgetExactly() {
+        var first = new ApplicationDtoRequest("Сайт", "Описание", List.of("IT"), new BigDecimal("0.10"));
+        var second = new ApplicationDtoRequest("Блог", "Описание", List.of("IT"), new BigDecimal("0.20"));
+        assertSuccess(server.addApplications(owner, batch(first, second)));
+        for (var entry : byDirections("IT")) {
+            assertEmptySuccess(server.rateApplication(expert, rating(entry.id(), 5)));
+        }
+        String json = gson.toJson(new FinishDtoRequest(new BigDecimal("0.30"), BigDecimal.ZERO));
+        var response = server.finishContest(json);
+        assertSuccess(response);
+        var result = gson.fromJson(response.getResponseData(), ContestResultsDtoResponse.class);
+        assertEquals(2, result.winners().size());
+        assertEquals(0, result.remainingBudget().signum());
+    }
+
+    private String idJson(String id) {
+        return gson.toJson(new ApplicationIdDtoRequest(id));
     }
 
     private ApplicationDtoRequest application(String title, String direction, int amount) {

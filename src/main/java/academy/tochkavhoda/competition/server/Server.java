@@ -52,9 +52,9 @@ public class Server {
         }
     }
 
-    public ServerResponse cancelApplication(String token, String applicationId) {
+    public ServerResponse cancelApplication(String token, String requestJson) {
         synchronized (REQUEST_LOCK) {
-            return contestService.cancelApplication(token, applicationId);
+            return contestService.cancelApplication(token, requestJson);
         }
     }
 
@@ -64,9 +64,9 @@ public class Server {
         }
     }
 
-    public ServerResponse removeRating(String token, String applicationId) {
+    public ServerResponse removeRating(String token, String requestJson) {
         synchronized (REQUEST_LOCK) {
-            return contestService.removeRating(token, applicationId);
+            return contestService.removeRating(token, requestJson);
         }
     }
 

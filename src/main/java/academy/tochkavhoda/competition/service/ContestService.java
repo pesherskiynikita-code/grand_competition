@@ -5,6 +5,7 @@ import academy.tochkavhoda.competition.dao.UserDao;
 import academy.tochkavhoda.competition.daoimpl.ContestDaoImpl;
 import academy.tochkavhoda.competition.daoimpl.UserDaoImpl;
 import academy.tochkavhoda.competition.dto.request.ApplicationDtoRequest;
+import academy.tochkavhoda.competition.dto.request.ApplicationIdDtoRequest;
 import academy.tochkavhoda.competition.dto.request.ApplicationsDtoRequest;
 import academy.tochkavhoda.competition.dto.request.DirectionsDtoRequest;
 import academy.tochkavhoda.competition.dto.request.FinishDtoRequest;
@@ -59,11 +60,12 @@ public class ContestService {
         }
     }
 
-    public ServerResponse cancelApplication(String token, String applicationId) {
+    public ServerResponse cancelApplication(String token, String json) {
         try {
             Participant participant = requireRole(token, Participant.class);
             requireOpen();
-            GrantApplication application = findApplication(applicationId);
+            ApplicationIdDtoRequest request = getClassFromJson(json, ApplicationIdDtoRequest.class);
+            GrantApplication application = findApplication(request.applicationId());
             if (!application.ownerLogin().equals(participant.getLogin())) {
                 throw new ServerException(NOT_OWNER);
             }
@@ -93,11 +95,12 @@ public class ContestService {
         }
     }
 
-    public ServerResponse removeRating(String token, String applicationId) {
+    public ServerResponse removeRating(String token, String json) {
         try {
             Expert expert = requireRole(token, Expert.class);
             requireOpen();
-            GrantApplication application = findApplication(applicationId);
+            ApplicationIdDtoRequest request = getClassFromJson(json, ApplicationIdDtoRequest.class);
+            GrantApplication application = findApplication(request.applicationId());
             if (!contestDao.removeRating(application.id(), expert.getLogin())) {
                 throw new ServerException(RATING_NOT_FOUND);
             }
@@ -206,6 +209,7 @@ public class ContestService {
     }
 
     private GrantApplication findApplication(String id) throws ServerException {
+        checkNotBlank(id, EMPTY_APPLICATION_ID);
         GrantApplication application = contestDao.findApplication(id);
         if (application == null) {
             throw new ServerException(APPLICATION_NOT_FOUND);

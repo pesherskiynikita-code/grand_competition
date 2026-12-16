@@ -8,19 +8,15 @@
 2. Запусти все тесты из корня проекта.
 
    ```powershell
-   mvn test
+   .\mvnw.cmd test
    ```
 
-   Если команда `mvn` недоступна, на компьютере, где разрабатывался проект, можно вызвать установленный Maven по полному пути.
-
-   ```powershell
-   & "$env:USERPROFILE/tools/apache-maven-3.9.11/bin/mvn.cmd" test
-   ```
+   В Windows эта команда запускает Maven Wrapper из проекта. В Linux и macOS используй `./mvnw test`. При первом запуске для скачивания Maven и зависимостей может понадобиться интернет.
 
 3. В конце вывода найди `BUILD SUCCESS`. Чтобы запустить один сценарий, открой [TestContest.java](src/test/java/academy/tochkavhoda/competition/TestContest.java) и нажми зелёный треугольник слева от метода `resultsUseAverageThenAmountAndSkipExpensiveApplications`. Из терминала этот же тест запускается так.
 
    ```powershell
-   mvn "-Dtest=TestContest#resultsUseAverageThenAmountAndSkipExpensiveApplications" test
+   .\mvnw.cmd "-Dtest=TestContest#resultsUseAverageThenAmountAndSkipExpensiveApplications" test
    ```
 
 ## 2. С каких файлов начать
@@ -53,8 +49,8 @@
 | `getApplicationsByDirections(token, json)` | `{"directions":["IT","Экология"]}` | `{"applications":[…]}`. Достаточно совпадения хотя бы одного из запрошенных направлений. Все запрошенные направления должны входить в профиль эксперта. |
 | `rateApplication(token, json)` | `{"applicationId":"…","score":5}` | `{}`. Для изменения оценки отправь тот же ID и новое число. |
 | `getRatedApplications(token)` | — | `{"applications":[{"application":{…},"score":5}]}` с оценками этого эксперта. |
-| `removeRating(token, applicationId)` | — | `{}`. Удаляет оценку текущего эксперта. |
-| `cancelApplication(token, applicationId)` | — | `{}`. Автор удаляет заявку вместе с её оценками. |
+| `removeRating(token, json)` | `{"applicationId":"…"}` | `{}`. Удаляет оценку текущего эксперта. |
+| `cancelApplication(token, json)` | `{"applicationId":"…"}` | `{}`. Автор удаляет заявку вместе с её оценками. |
 | `finishContest(json)` | `{"budget":100,"threshold":3}` | `{"winners":[{"application":{…},"averageScore":5}],"remainingBudget":70}` для примера с одной заявкой на 30. |
 | `logout(token)` | — | `{}`. Закрывает сессию. Следующий вход выдаёт новый UUID. |
 | `leave(token)` | — | `{}`. Удаляет аккаунт и токен. У участника удаляются его заявки и их оценки, у эксперта — его оценки. |
@@ -79,4 +75,4 @@
 4. Перенеси точку останова на цикл с `remaining` в `finishContest`. Там видно, как при бюджете 100 сначала пропускается заявка на 200, затем получают гранты заявки на 30, 45 и 20. Остаток равен 5.
 5. Открой `invalidBatchDoesNotSaveAnyApplication` и проследи путь ошибки. Вторая заявка с суммой 0 приводит к `ServerException` до вызова DAO. Список доступных эксперту заявок остаётся пустым.
 
-Перед каждым тестом `TestBase.setUp` вызывает служебный `clearDatabase()`, чтобы данные из предыдущего теста не влияли на результат. `@Test` отмечает проверку, `@BeforeEach` — подготовку перед ней. `assertEquals(expected, actual)` сравнивает ожидаемое и полученное значения. Перед коммитом запускай весь набор через `mvn test`.
+Перед каждым тестом `TestBase.setUp` вызывает служебный `clearDatabase()`, чтобы данные из предыдущего теста не влияли на результат. `@Test` отмечает проверку, `@BeforeEach` — подготовку перед ней. `assertEquals(expected, actual)` сравнивает ожидаемое и полученное значения. Перед коммитом запускай весь набор через `.\mvnw.cmd test` в PowerShell.
